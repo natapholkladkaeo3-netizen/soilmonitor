@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Soil Parameter Detector</title>
+<meta name="description" content="อ่านค่าดิน 8 ค่าจากหัววัด RS485 ผ่านช่อง USB ของโทรศัพท์">
+<meta name="theme-color" content="#0a5cf5">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<main id="home" class="view">
+  <header>
+    <svg viewBox="0 0 80 58" aria-hidden="true"><path d="M39 56C38 38 30 24 2 12c-1 24 14 34 34 32Z"/><path d="M39 56C39 32 48 10 78 2c1 28-14 42-37 41Z"/></svg>
+    <h1>Soil Parameter Detector</h1>
+    <button id="status" type="button"><i></i><span>ยังไม่ได้เชื่อมต่อ</span></button>
+  </header>
+  <div id="tiles"></div>
+  <p id="hint" role="status"></p>
+  <div class="acts">
+    <button id="connect" class="main" type="button">เชื่อมต่อหัววัด</button>
+    <button id="save" type="button" disabled>บันทึกค่า</button>
+  </div>
+  <div class="where">
+    <button id="gps" type="button"><svg><use href="#i-pin"/></svg><span>แตะเพื่อเปิดพิกัด</span></button>
+    <span><svg><use href="#i-cal"/></svg><time id="clock"></time></span>
+  </div>
+</main>
+
+<main id="history" class="view" hidden>
+  <div class="bar"><h2>ประวัติข้อมูล</h2><button id="csv" type="button">ส่งออก CSV</button></div>
+  <div class="pick">
+    <label>จุดวัด<select id="fPlace"></select></label>
+    <label>กราฟ<select id="fParam"></select></label>
+  </div>
+  <div id="chart"></div>
+  <div id="list"></div>
+  <button id="more" type="button" hidden>แสดงเพิ่ม</button>
+</main>
+
+<main id="settings" class="view" hidden>
+  <div class="bar"><h2>ตั้งค่า</h2></div>
+  <section>
+    <h3>การเชื่อมต่อ</h3>
+    <label>ช่องทาง<select id="sMode"><option value="auto">อัตโนมัติ</option><option value="usb">WebUSB</option><option value="serial">Web Serial</option></select></label>
+    <label>Baud rate<select id="sBaud"><option>1200</option><option>2400</option><option>4800</option><option>9600</option><option>19200</option></select></label>
+    <label>Address หัววัด<input id="sAddr" type="number" inputmode="numeric" min="1" max="254"></label>
+    <button id="scan" type="button">ค้นหา address และ baud ให้อัตโนมัติ</button>
+    <p id="scanMsg" class="note" role="status">ค่าจากโรงงานคือ address 1, baud 9600</p>
+  </section>
+  <section>
+    <h3>การวัด</h3>
+    <label>อ่านค่าทุก<select id="sPoll"><option value="1000">1 วินาที</option><option value="2000">2 วินาที</option><option value="5000">5 วินาที</option><option value="10000">10 วินาที</option></select></label>
+    <label>บันทึกอัตโนมัติ<select id="sAuto"><option value="0">ปิด</option><option value="1">ทุก 1 นาที</option><option value="5">ทุก 5 นาที</option><option value="15">ทุก 15 นาที</option><option value="60">ทุก 1 ชั่วโมง</option></select></label>
+    <label class="sw">เปิดหน้าจอค้างขณะวัด<input id="sWake" type="checkbox"></label>
+    <label class="sw">โหมดสาธิต (ค่าจำลอง)<input id="sDemo" type="checkbox"></label>
+  </section>
+  <section>
+    <h3>วัดให้ได้ค่าที่เชื่อถือได้</h3>
+    <ul>
+      <li>เสียบเข็มลงดินให้สุดทุกเข็ม อย่าโยกหรือให้โดนหิน</li>
+      <li>ดินต้องชื้นเกิน 20% ค่า pH, EC, N, P, K และ Fertility จึงใช้ได้ ถ้าดินแห้งให้รดน้ำและรอน้ำซึมก่อน</li>
+      <li>รอจนขึ้นว่า “ค่านิ่งแล้ว” ก่อนบันทึก โดยเฉพาะ pH</li>
+      <li>วัดหลายครั้งรอบจุดเดิมแล้วเฉลี่ย</li>
+      <li>อย่าให้หัววัดตากแดดจัด อุณหภูมิจะเพี้ยน</li>
+    </ul>
+  </section>
+  <section>
+    <h3>ต่อแล้วไม่ขึ้นค่า</h3>
+    <ul>
+      <li>ใช้ Chrome หรือ Edge บน Android และเปิดเว็บผ่าน https (iPhone ใช้ไม่ได้)</li>
+      <li>ปิดแอพวัดดินตัวเดิมก่อน ช่อง USB ใช้ได้ทีละแอพ</li>
+      <li>ถ้าเครื่องมีเมนู OTG ในการตั้งค่าโทรศัพท์ ให้เปิดไว้</li>
+      <li>เชื่อมต่อได้แต่หัววัดไม่ตอบ: กดค้นหา address ด้านบน แล้วตรวจสาย A (เหลือง) และ B (เขียว) ว่าไม่สลับกัน</li>
+    </ul>
+    <details><summary>บันทึกการสื่อสาร</summary><pre id="log"></pre><button id="copyLog" type="button">คัดลอก</button></details>
+  </section>
+  <p class="note" id="about"></p>
+</main>
+
+<nav>
+  <button data-v="home" type="button" aria-current="page"><svg><use href="#i-home"/></svg>หน้าหลัก</button>
+  <button data-v="history" type="button"><svg><use href="#i-bars"/></svg>ประวัติข้อมูล</button>
+  <button data-v="settings" type="button"><svg><use href="#i-gear"/></svg>ตั้งค่า</button>
+</nav>
+
+<dialog id="saveDlg"><form method="dialog">
+  <h2>บันทึกค่า</h2>
+  <p id="saveSum"></p>
+  <label for="place">ชื่อจุดวัดหรือแปลง</label>
+  <input id="place" list="places" maxlength="60" autocomplete="off" placeholder="เช่น แปลง 1 หัวแปลง"><datalist id="places"></datalist>
+  <label for="memo">หมายเหตุ</label>
+  <input id="memo" maxlength="200" autocomplete="off">
+  <div class="acts"><button value="no" formnovalidate>ยกเลิก</button><button value="ok" class="main" id="saveOk">บันทึก</button></div>
+</form></dialog>
+<div id="toast" role="status" hidden><span></span><button type="button"></button></div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="i-temp" viewBox="0 0 24 24"><path d="M9 14V5a3 3 0 0 1 6 0v9a5 5 0 1 1-6 0Z"/><path d="M12 9v8"/><circle cx="12" cy="18" r="1.6" class="f"/></symbol>
+  <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 2.5C8 8 5.5 11.3 5.5 15a6.5 6.5 0 0 0 13 0C18.5 11.3 16 8 12 2.5Z"/><path d="M9 15a3 3 0 0 0 3 3"/></symbol>
+  <symbol id="i-ec" viewBox="0 0 24 24"><path d="M13 3 6 13.5h5L10 21l8-11h-5.5L13 3Z" class="f"/><path d="M3 5v14M21 5v14"/></symbol>
+  <symbol id="i-ph" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2.2h12.4a1.5 1.5 0 0 0 1.3-2.2L14 9V3M7.5 15h9"/></symbol>
+  <symbol id="i-soil" viewBox="0 0 24 24"><path d="M3 19c3-1 5-7 9-7s6 6 9 7Z"/><path d="M8 8h.01M12 6h.01M16 8h.01M12 9.5h.01"/></symbol>
+  <symbol id="i-sprout" viewBox="0 0 24 24"><path d="M12 21v-9M12 14C12 9 9 7 3.5 6.5 3.5 12 7 14 12 14ZM12 12c0-5 3-8 8.5-8.5C20.5 9 17 12 12 12ZM6 21h12"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 22s7-7 7-12.5a7 7 0 0 0-14 0C5 15 12 22 12 22Z"/><circle cx="12" cy="9.5" r="2.5"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><path d="M4 6h16v14H4ZM4 10h16M8 3v4M16 3v4"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5M5.5 10v10h13V10M10 20v-6h4v6"/></symbol>
+  <symbol id="i-bars" viewBox="0 0 24 24"><path d="M5 20v-6M10 20V9M15 20v-8M20 20V4"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></symbol>
+</defs></svg>
+<script src="serial.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
